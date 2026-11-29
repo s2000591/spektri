@@ -1,0 +1,56 @@
+# Spektri
+
+Additiivinen syntikka (VST3 + Standalone, Windows). Jokainen ääni koostuu enintään 64 siniosasävelestä, joita muotoillaan suoraan spektrin tasolla. Ääneen saa vokaalit, phaserin tapaan liikkuvan kamman, välkehtivän kimalluksen ja epäharmoniset venytykset ja siirrot. Kaikki muotoilu kohdistuu suoraan osasäveliin, joten suodinta ei tarvita.
+
+Ääniketju (8-äänisesti polyfonisesti):
+
+osasävelet (taajuus = perus × k^venytys + siirto) → voimakkuudet (kirkkaus, parilliset, vokaali, kampa, kimallus, häivytys, spektriverho) → ADSR → jousikaiku → turvaketju
+
+Taso normitetaan osasävelten energiasta, joten spektrin muokkaus ei hypäytä voimakkuutta.
+
+## Säätimet
+
+| Osio | Säätimet | Selitys |
+|---|---|---|
+| Osasävelet | Osasäveliä, Venytys, Siirto, Kirkkaus, Parilliset, Hajonta | **Venytys** venyttää tai puristaa osasävelten välejä, jolloin ääni muuttuu kellomaiseksi tai metalliseksi. **Siirto** siirtää kaikkia osasäveliä yhtä monta hertsiä, kuten taajuussiirrin: harmoninen ääni muuttuu epäharmoniseksi. **Kirkkaus**: − = sini, 0 = saha, + = kirkas. **Parilliset**: − = vain parittomat (kantti, urut), + = vain parilliset (ontto ääni). **Hajonta** = osasävelten pieni keskinäinen epävire, joka kuulostaa kuorolta |
+| Muoto | Vokaali, Formantti, Kampa, Tiheys, Liike, Kimallus | **Vokaali** liukuu A → E → I → O → U, ja **Formantti** säätää, kuinka paljon se muotoilee ääntä. **Kampa** kuoppaa spektriä logaritmisella taajuusakselilla. **Liike** liikuttaa kampaa ylös tai alas, jolloin syntyy phaser-mainen pyyhkäisy osasävel kerrallaan. **Kimallus** = jokainen osasävel välkehtii omaan tahtiinsa |
+| Aika | Attack, Decay, Sustain, Release, Häivytys, Spektriverho | **Häivytys** sammuttaa ylemmät osasävelet nopeammin, kuten kielessä tai kellossa. **Spektriverho** tummentaa ääntä verhon laskiessa: kirkas isku ja pehmeä häntä |
+| Ulos | Viritys, Leveys, Jousi, Mono, Liuku, Voimakkuus | Leveys levittää parittomat ja parilliset osasävelet stereokuvan eri puolille. Jousikaiku tulee kirjastosta (`kfx::Spring`) |
+
+Spektrinäyttö näyttää osasävelet C3-nuotilla, ja kampa liikkuu siinä reaaliajassa.
+
+## Tehdaspresetit
+
+| # | Preset | Näyte |
+|---|---|---|
+| 0 | Init | `samples/00_init.mp3` |
+| 1 | Matto | `samples/01_matto.mp3` |
+| 2 | Vokaali | `samples/02_vokaali.mp3` |
+| 3 | Kampa | `samples/03_kampa.mp3` |
+| 4 | Venytetty kello | `samples/04_venytetty_kello.mp3` |
+| 5 | Urut | `samples/05_urut.mp3` |
+| 6 | Kimallus | `samples/06_kimallus.mp3` |
+| 7 | Siirtobasso | `samples/07_siirtobasso.mp3` |
+| 8 | Goa-kampa | `samples/08_goa_kampa.mp3` |
+| 9 | Lasiharmoni | `samples/09_lasiharmoni.mp3` |
+| 10 | Kuorodrooni | `samples/10_kuorodrooni.mp3` |
+
+## Rakentaminen
+
+```sh
+git clone --recursive https://github.com/s2000591/spektri
+cmake -B build && cmake --build build --config Release
+```
+
+GitHub Actions kääntää Windows-version jokaisesta pushista (Artifacts: `Spektri-Windows`). Kun versio nostetaan `CMakeLists.txt`:ssä, mainin build tekee julkaisun.
+
+```sh
+cmake -B build -DSP_BUILD_TESTS=ON && cmake --build build --target RenderTest && ./build/RenderTest_artefacts/Release/RenderTest out
+g++ -O2 -std=c++17 -Ilib/kirjasto/include tools/render.cpp -o render && ./render out   # moottori ilman JUCEa
+```
+
+## Ideoita myöhemmäksi
+
+- Jäädytys ja spektrin "maalaus": tallenna hetken spektri ja liu'uta kahden välillä
+- Resynteesi: osasävelten voimakkuudet äänitiedostosta
+- Morph kahden spektrin välillä, kuten Miaussa
