@@ -71,7 +71,8 @@ private:
     std::map<juce::String, juce::Component*> byId;
     std::vector<Section> sections;
 
-    juce::ComboBox presetBox;
+    juce::ComboBox presetBox, postBox;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> postAtt;
     LcdView lcd;
     juce::TooltipWindow tooltips { this, 500 };
 

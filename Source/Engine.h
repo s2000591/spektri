@@ -12,6 +12,10 @@
 //   · Suodin: spektrinen alipäästö resonanssilla, oma hitaasti avautuva verho
 //   · Pomppu (bouncer): nuotin alussa kiihtyvä, hiipuva pomppusarja, joka nykäisee suodinta,
 //     kampaa, seulaa ja kirkkautta (kuin pomppiva pallo)
+// Jälkisuodin (stereo, kaikkien äänten summalle): kirjaston klassikot (Moog, SEM, MS-20, IR3109,
+//   Polivoks, Wasp, Steiner-Parker, VCS3, Serge) tai Z-plane-kuutiot. Liike: LFO ja verho (laukeaa
+//   jokaisesta nuotista) ohjaavat Z-planen ja SEM:n morphia, muilla cutoffia. Seuranta = cutoff
+//   seuraa viimeksi soitettua nuottia. Vasen ja oikea ovat eri yksilöitä (analoginen hajonta).
 // Taso normitetaan osasävelten energiasta, joten spektrin muokkaus ei muuta voimakkuutta rajusti.
 #include <algorithm>
 #include <array>
@@ -19,6 +23,8 @@
 #include <cstdint>
 #include <vector>
 #include "Fx.h"
+#include "Classics.h"    // jälkisuodin: kirjaston klassikot ja Z-plane
+
 
 namespace sp
 {
@@ -59,7 +65,24 @@ struct Params
     float bounce = 0.0f;      // Pomppu 0..1
     float bounceTime = 0.4f;  // ensimmäinen väli (s)
     float bounceElastic = 0.7f; // kimmoisuus 0.3..0.95: seuraava väli ja korkeus kerrotaan tällä
+    // jälkisuodin (v0.3, oletus pois = ääni ennallaan)
+    int postType = 0;         // 0 pois, 1..9 klassikot, 10.. Z-plane-kuutiot
+    float postCutoff = 2000.0f, postReso = 0.3f, postDrive = 0.0f, postMorph = 0.0f;
+    float postLfoRate = 0.3f, postLfoDepth = 0.0f;
+    float postEnv = 0.0f;     // -1..1: verhon määrä (morph tai cutoff ±6 okt)
+    float postEnvTime = 0.8f; // verhon lasku (s)
+    float postKey = 0.0f;     // 0..1 cutoffin näppäinseuranta (1 = täysi, C4 = cutoff sellaisenaan)
 };
+
+// jälkisuotimen tyypit: 0 = pois, 1..9 = klassikot, 10..20 = Z-plane-kuutiot
+constexpr int kPostClassics = 9;
+inline int postClassicType (int t)
+{
+    static const int map[kPostClassics] = { kh::cMoog, kh::cSem, kh::cMs20, kh::cIr3109, kh::cPolivoks, kh::cWasp, kh::cSteiner, kh::cVcs3, kh::cSerge };
+    return map[std::clamp (t - 1, 0, kPostClassics - 1)];
+}
+inline int postCount() { return 1 + kPostClassics + kh::ZPlane::numCubes(); }
+inline bool postIsZ (int t) { return t > kPostClassics; }
 
 struct Rng
 {
@@ -97,12 +120,15 @@ public:
         for (int i = 0; i < kVoices; ++i) voices[(size_t) i].rng.s = 0xABCDu + 7907u * (uint32_t) i;
         held.clear(); held.reserve (128);
         combPhase = 0; sievePhase = 0;
+        postL.prepare (fs, 1); postR.prepare (fs, 2); zL.prepare (fs); zR.prepare (fs);
+        postEnvV = 0; postEnvUp = false; postLfoPh = 0; postCtl = 0; lastPostType = -1;
     }
     void setParams (const Params& np) { p = np; }
 
     void noteOn (int note, float vel)
     {
         ++age;
+        lastNote = note; postEnvUp = true;   // jälkisuotimen verho laukeaa jokaisesta nuotista
         if (p.mono)
         {
             held.erase (std::remove (held.begin(), held.end(), note), held.end());
@@ -164,6 +190,7 @@ public:
                 tick (v, l, r);
             }
             float fl = (float) (l * g), fr = (float) (r * g);
+            if (p.postType > 0) postFilter (fl, fr);
             spring.process (fl, fr, p.spring * 0.9f);
             L[i] = fl; R[i] = fr;
         }
@@ -213,6 +240,57 @@ private:
     double combPhase = 0, kA = 0.01, kD = 0.001, kR = 0.001;
     double sievePhase = 0;
     kfx::Spring spring;
+    // jälkisuodin
+    kh::ClassicFilter postL, postR;
+    kh::ZPlane zL, zR;
+    double postEnvV = 0, postLfoPh = 0;
+    bool postEnvUp = false;
+    int postCtl = 0, lastPostType = -1, lastNote = 60;
+
+    void postFilter (float& l, float& r)
+    {
+        const int t = std::clamp (p.postType, 0, postCount() - 1);
+        const bool z = postIsZ (t);
+        if (t != lastPostType)
+        {
+            lastPostType = t;
+            if (z) { zL.reset(); zR.reset(); zL.setMode (t - 1 - kPostClassics); zR.setMode (t - 1 - kPostClassics); }
+            else { postL.setType (postClassicType (t)); postR.setType (postClassicType (t)); postL.reset(); postR.reset(); }
+            postCtl = 0;
+        }
+        // verho (nousu ~5 ms, lasku postEnvTime) ja LFO
+        if (postEnvUp) { postEnvV += (1.0 - postEnvV) * (1.0 - std::exp (-1.0 / (0.005 * fs))); if (postEnvV > 0.99) postEnvUp = false; }
+        else postEnvV *= std::exp (-6.9 / (std::max (0.01, (double) p.postEnvTime) * fs));
+        postLfoPh += p.postLfoRate / fs; postLfoPh -= std::floor (postLfoPh);
+        if (--postCtl <= 0)
+        {
+            postCtl = 16;
+            const double lfo = std::sin (2.0 * kPi * postLfoPh);
+            const double keyOct = p.postKey * (lastNote - 60) / 12.0;
+            const bool morphs = z || postClassicType (t) == kh::cSem;
+            double cut = p.postCutoff * std::pow (2.0, keyOct);
+            double morph = p.postMorph;
+            if (morphs) morph = std::clamp (morph + 0.5 * p.postLfoDepth * lfo + p.postEnv * postEnvV, 0.0, 1.0);
+            else cut *= std::pow (2.0, 2.0 * p.postLfoDepth * lfo + 6.0 * p.postEnv * postEnvV);
+            cut = std::clamp (cut, 20.0, 20000.0);
+            if (z)
+                for (auto* f : { &zL, &zR }) { f->setCutoff (cut); f->setResonance (p.postReso); f->setDrive (p.postDrive); f->setMorph (morph); }
+            else
+            {
+                postL.set (cut, p.postReso, p.postDrive, 0, morph, 0.6);
+                postR.set (cut, p.postReso, p.postDrive, 0, morph, 0.6);
+            }
+        }
+        const double mk = postMakeup (t);
+        if (z) { l = (float) (zL.process (l) * mk); r = (float) (zR.process (r) * mk); }
+        else { l = (float) (postL.process (l) * mk); r = (float) (postR.process (r) * mk); }
+    }
+    // tasojen sovitus (mitattu padilla, cutoff 1 kHz, reso 0.5)
+    static double postMakeup (int t)
+    {
+        static const double g[kPostClassics + 1] = { 1.0, 1.75, 1.0, 1.0, 1.65, 1.0, 1.0, 1.0, 3.2, 2.8 };
+        return t <= kPostClassics ? g[t] : 1.0;
+    }
 
     void start (Voice& v, int note, float vel, bool legato)
     {

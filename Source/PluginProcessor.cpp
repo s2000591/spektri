@@ -58,6 +58,10 @@ sp::Params SpektriProcessor::readParams() const
     e.bounce = p (id::bounce);
     e.bounceTime = p (id::bounceTime);
     e.bounceElastic = p (id::bounceElastic);
+    e.postType = (int) std::lround (p (id::postType));
+    e.postCutoff = p (id::postCutoff); e.postReso = p (id::postReso); e.postDrive = p (id::postDrive); e.postMorph = p (id::postMorph);
+    e.postLfoRate = p (id::postLfoRate); e.postLfoDepth = p (id::postLfoDepth); e.postEnv = p (id::postEnv);
+    e.postEnvTime = p (id::postEnvTime); e.postKey = p (id::postKey);
     return e;
 }
 

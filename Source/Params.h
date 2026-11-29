@@ -20,6 +20,21 @@ namespace id
     inline constexpr auto sieveDepth = "sieveDepth", sieveStep = "sieveStep", sieveRate = "sieveRate";
     inline constexpr auto cutoff = "cutoff", reso = "reso", filtEnv = "filtEnv", filtAttack = "filtAttack";
     inline constexpr auto bounce = "bounce", bounceTime = "bounceTime", bounceElastic = "bounceElastic";
+    inline constexpr auto postType = "postType", postCutoff = "postCutoff", postReso = "postReso", postDrive = "postDrive",
+                          postMorph = "postMorph", postLfoRate = "postLfoRate", postLfoDepth = "postLfoDepth", postEnv = "postEnv",
+                          postEnvTime = "postEnvTime", postKey = "postKey";
+}
+
+inline const juce::StringArray& postTypeNames()
+{
+    static const juce::StringArray n = []
+    {
+        juce::StringArray a { "Pois", "Moog", "SEM", "MS-20", "IR3109", "Polivoks", "Wasp", "Steiner-Parker", "VCS3", "Serge VCFQ" };
+        for (int i = 0; i < kh::ZPlane::numCubes(); ++i)
+            a.add ("Z: " + juce::String (kh::ZPlane::cube (i).name).replace ("Partatera", u8 ("Partaterä")));
+        return a;
+    }();
+    return n;
 }
 
 inline juce::String vowelName (float v)
@@ -86,6 +101,17 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     fl (id::bounce, "Pomppu", { 0.0f, 1.0f }, 0.0f, pct);
     fl (id::bounceTime, "Pomppuväli", skewed (0.05f, 1.5f, 0.35f), 0.4f, secs);
     fl (id::bounceElastic, "Kimmoisuus", { 0.3f, 0.95f }, 0.7f, pct);
+    // v0.3: jälkisuodin
+    v.push_back (std::make_unique<AudioParameterChoice> (ParameterID { id::postType, 1 }, u8 ("Jälkisuodin"), postTypeNames(), 0));
+    fl (id::postCutoff, "J-cutoff", skewed (40.0f, 20000.0f, 1500.0f), 2000.0f, [] (float x, int) { return x >= 1000 ? String (x / 1000.0f, 1) + " kHz" : String (roundToInt (x)) + " Hz"; });
+    fl (id::postReso, "J-reso", { 0.0f, 1.0f }, 0.3f, pct);
+    fl (id::postDrive, "J-drive", { 0.0f, 1.0f }, 0.0f, pct);
+    fl (id::postMorph, "J-morph", { 0.0f, 1.0f }, 0.0f, pct);
+    fl (id::postLfoRate, "J-LFO", skewed (0.02f, 12.0f, 0.5f), 0.3f, [] (float x, int) { return String (x, x < 1 ? 2 : 1) + " Hz"; });
+    fl (id::postLfoDepth, "J-LFO-määrä", { 0.0f, 1.0f }, 0.0f, pct);
+    fl (id::postEnv, "J-verho", { -1.0f, 1.0f }, 0.0f, bip);
+    fl (id::postEnvTime, "J-verhoaika", skewed (0.02f, 10.0f, 0.8f), 0.8f, secs);
+    fl (id::postKey, "J-seuranta", { 0.0f, 1.0f }, 0.0f, pct);
     return { v.begin(), v.end() };
 }
 
@@ -133,6 +159,19 @@ inline const std::vector<Preset>& factoryPresets()
         { "Goa-seula", { { mono, 1 }, { glide, 0.04f }, { sieveDepth, 0.9f }, { sieveStep, 4.0f }, { sieveRate, 4.0f }, { cutoff, 2500.0f },
                          { reso, 0.6f }, { bright, 0.5f }, { attack, 0.003f }, { decay, 0.4f }, { sustain, 0.6f }, { release, 0.15f },
                          { bounce, 0.5f }, { bounceTime, 0.2f } } },
+        // v0.3: jälkisuodin
+        { "Metallikellomatto", { { postType, 16.0f }, { postCutoff, 800.0f }, { postReso, 0.7f }, { postLfoRate, 0.12f }, { postLfoDepth, 1.0f },
+                                 { postMorph, 0.5f }, { attack, 1.2f }, { release, 2.5f }, { spread, 0.5f }, { width, 1.0f }, { spring, 0.35f } } },
+        { "Harmoninen kampa", { { postType, 18.0f }, { postCutoff, 261.6f }, { postKey, 1.0f }, { postReso, 0.8f }, { postLfoRate, 0.25f },
+                                { postLfoDepth, 1.0f }, { postMorph, 0.5f }, { bright, 0.4f }, { attack, 0.3f }, { release, 1.5f }, { spring, 0.25f }, { volume, -9.0f } } },
+        { "Moog-padi", { { postType, 1.0f }, { postCutoff, 400.0f }, { postReso, 0.55f }, { postEnv, 0.5f }, { postEnvTime, 3.0f },
+                         { attack, 1.0f }, { release, 2.0f }, { spread, 0.5f }, { bright, 0.3f }, { width, 0.9f }, { spring, 0.3f } } },
+        { "Vesipisarat", { { postType, 15.0f }, { postCutoff, 1200.0f }, { postReso, 0.8f }, { postEnv, 1.0f }, { postEnvTime, 0.25f },
+                           { attack, 0.002f }, { decay, 0.4f }, { sustain, 0.0f }, { release, 0.4f }, { stretch, 0.2f }, { spring, 0.4f }, { volume, 5.0f } } },
+        { "Radiokuoro", { { postType, 20.0f }, { postCutoff, 1000.0f }, { postReso, 0.6f }, { postDrive, 0.3f }, { postLfoRate, 0.7f },
+                          { postLfoDepth, 1.0f }, { postMorph, 0.5f }, { formant, 0.6f }, { vowel, 2.0f }, { attack, 0.8f }, { release, 2.0f }, { spring, 0.3f } } },
+        { "Polivoks-drooni", { { postType, 5.0f }, { postCutoff, 300.0f }, { postReso, 0.9f }, { postDrive, 0.5f }, { postLfoRate, 0.08f },
+                               { postLfoDepth, 0.6f }, { attack, 2.0f }, { release, 3.0f }, { tune, -12.0f }, { spread, 0.4f }, { volume, -4.0f } } },
     };
     return p;
 }

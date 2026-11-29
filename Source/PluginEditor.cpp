@@ -196,8 +196,25 @@ SpektriEditor::SpektriEditor (SpektriProcessor& p) : AudioProcessorEditor (p), p
     knob (id::glide, "Liuku", u8 ("Portamento (mono-tilassa)."));
     knob (id::volume, "Voimakkuus", "");
 
+    // jälkisuodin
+    postBox.addItemList (postTypeNames(), 1);
+    postAtt = std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment> (proc.apvts, id::postType, postBox);
+    postBox.setTooltip (u8 ("Jälkisuodin kaikkien äänten summalle (stereo, vasen ja oikea ovat eri yksilöitä). "
+                            "Klassikot: Moog, SEM, MS-20, IR3109, Polivoks, Wasp, Steiner-Parker, VCS3, Serge. "
+                            "Z: = Z-plane-kuutiot, joiden muotoa Morph liu'uttaa; LFO ja verho liikuttavat morphia (klassikoilla cutoffia)."));
+    addAndMakeVisible (postBox);
+    knob (id::postCutoff, "Cutoff", u8 ("Jälkisuotimen cutoff. Z-planella koko muodon taajuus (1 kHz = muodon omat taajuudet)."));
+    knob (id::postReso, "Reso", u8 ("Resonanssi. Z-planella Transform: piikkien ja lovien koko."));
+    knob (id::postDrive, "Drive", u8 ("Suotimen drive. Z-planella osien välinen saturaatio (E-mun karheus)."));
+    knob (id::postMorph, "Morph", u8 ("Z-planen morph muodosta A muotoon B. SEM:llä LP → lovi → HP."));
+    knob (id::postLfoRate, "LFO", u8 ("Liikkeen nopeus."));
+    knob (id::postLfoDepth, u8 ("LFO-määrä"), u8 ("Kuinka paljon LFO liikuttaa morphia (Z-plane, SEM) tai cutoffia (±2 okt)."));
+    knob (id::postEnv, "Verho", u8 ("Jokaisesta nuotista laukeava verho: + avaa / liu'uttaa morphia, − sulkee. Klassikoilla ±6 okt cutoffia."));
+    knob (id::postEnvTime, "Verhoaika", u8 ("Verhon laskuaika."));
+    knob (id::postKey, "Seuranta", u8 ("Cutoff seuraa viimeksi soitettua nuottia (C4 = cutoff sellaisenaan). Z: Harmoninen kampa + Seuranta 100 % + cutoff 262 Hz = kampa osuu soitetun nuotin yläsäveliin."));
+
     sendLookAndFeelChange();
-    setSize (1240, 556);
+    setSize (1240, 696);
 }
 
 SpektriEditor::~SpektriEditor() { setLookAndFeel (nullptr); }
@@ -317,6 +334,15 @@ void SpektriEditor::resized()
         row.removeFromLeft (gap);
         r = section (row, "ULOS");
         placeRow (r.withHeight (kh), { K (id::tune), K (id::width), K (id::spring), K (id::glide), K (id::mono), K (id::volume) });
+    }
+    b.removeFromTop (gap);
+    row = b.removeFromTop (rowH);
+    {
+        auto r = section (row, u8 ("JÄLKISUODIN").toRawUTF8());
+        auto sel = r.removeFromLeft (210);
+        postBox.setBounds (sel.withSizeKeepingCentre (196, 30).translated (0, 4));
+        placeRow (r.withHeight (kh), { K (id::postCutoff), K (id::postReso), K (id::postDrive), K (id::postMorph), K (id::postLfoRate),
+                                       K (id::postLfoDepth), K (id::postEnv), K (id::postEnvTime), K (id::postKey) });
     }
 }
 

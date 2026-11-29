@@ -8,7 +8,7 @@ Ulkoasu on 90-luvun lopun additiivisten syntikoiden (Kawai K5000 -henkinen) heng
 
 Ääniketju (8-äänisesti polyfonisesti):
 
-osasävelet (taajuus = perus × k^venytys + siirto) → voimakkuudet (kirkkaus, parilliset, vokaali, kampa, seula, kimallus, häivytys, spektriverho, pomppu) → normitus → spektrinen suodin → ADSR → jousikaiku → turvaketju
+osasävelet (taajuus = perus × k^venytys + siirto) → voimakkuudet (kirkkaus, parilliset, vokaali, kampa, seula, kimallus, häivytys, spektriverho, pomppu) → normitus → spektrinen suodin → ADSR → jälkisuodin → jousikaiku → turvaketju
 
 Taso normitetaan osasävelten energiasta, joten spektrin muokkaus ei hypäytä voimakkuutta. Suodin tulee normituksen jälkeen, joten se vaimentaa kuten oikea alipäästö.
 
@@ -21,6 +21,7 @@ Taso normitetaan osasävelten energiasta, joten spektrin muokkaus ei hypäytä v
 | Seula | Seula, Askel, Liike | Kamman sukulainen, mutta ikkuna kulkee **osasävelnumeroiden** yli: osasävelet soivat vuorotellen kuin harmoninen arpeggio. **Askel** = kuinka monen osasävelen välein seula toistuu, **Liike** = suunta ja nopeus. Perusosasävel säilyy aina |
 | Suodin | Cutoff, Reso, Verho, Avautuminen | Spektrinen alipäästö (24 dB/okt) ja resonanssipiikki. **Verho +** = suodin alkaa kiinni ja avautuu **Avautuminen**-ajassa cutoffiin asti (hitaasti aukeava formanttipadi), **Verho −** = sulkeutuu cutoffista alas |
 | Pomppu | Pomppu, Väli, Kimmoisuus | Bouncer: nuotin alussa kiihtyvä ja hiipuva pomppusarja kuin pomppiva pallo. Jokainen pomppu nykäisee suodinta, kampaa, seulaa ja kirkkautta. **Väli** = ensimmäisen pompun kesto, **Kimmoisuus** = kuinka paljon jokainen seuraava lyhenee ja madaltuu |
+| Jälkisuodin | Tyyppi, Cutoff, Reso, Drive, Morph, LFO, LFO-määrä, Verho, Verhoaika, Seuranta | Stereosuodin kaikkien äänten summalle (vasen ja oikea ovat eri yksilöitä, joten analoginen hajonta levittää). Tyypit kirjastosta: **Moog, SEM, MS-20, IR3109, Polivoks, Wasp, Steiner-Parker, VCS3, Serge** sekä **Z-plane-kuutiot** (Vokaali A-U, Faasari, Kampa-kello, Puhelin-ilma, Lihava basso, Vesipisara, Metallikello, Dissonanssi, Harmoninen kampa, Partaterä, Radiokaaos). LFO ja jokaisesta nuotista laukeava verho liikuttavat Z-planen ja SEM:n morphia, muilla cutoffia. **Seuranta**: cutoff seuraa viimeksi soitettua nuottia. Esim. Z: Harmoninen kampa + Seuranta 100 % + cutoff 262 Hz → kampa osuu soitetun nuotin yläsäveliin |
 | Aika | Attack, Decay, Sustain, Release, Häivytys, Spektriverho | **Häivytys** sammuttaa ylemmät osasävelet nopeammin, kuten kielessä tai kellossa. **Spektriverho** tummentaa ääntä verhon laskiessa: kirkas isku ja pehmeä häntä |
 | Ulos | Viritys, Leveys, Jousi, Mono, Liuku, Voimakkuus | Leveys levittää parittomat ja parilliset osasävelet stereokuvan eri puolille. Jousikaiku tulee kirjastosta (`kfx::Spring`) |
 
@@ -46,6 +47,12 @@ LCD näyttää osasävelet 1–64 C3-nuotilla, ja kampa, seula ja suodin näkyv�
 | 13 | Pomppiva pallo | `samples/13_pomppiva_pallo.mp3` |
 | 14 | Avautuva kampa | `samples/14_avautuva_kampa.mp3` |
 | 15 | Goa-seula | `samples/15_goa_seula.mp3` |
+| 16 | Metallikellomatto | `samples/16_metallikellomatto.mp3` (Z: Metallikello, LFO liikuttaa) |
+| 17 | Harmoninen kampa | `samples/17_harmoninen_kampa.mp3` (Z: kampa seuraa nuottia) |
+| 18 | Moog-padi | `samples/18_moog_padi.mp3` |
+| 19 | Vesipisarat | `samples/19_vesipisarat.mp3` (Z: Vesipisara, verho) |
+| 20 | Radiokuoro | `samples/20_radiokuoro.mp3` (Z: Radiokaaos) |
+| 21 | Polivoks-drooni | `samples/21_polivoks_drooni.mp3` |
 
 ## Rakentaminen
 
