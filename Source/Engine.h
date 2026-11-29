@@ -8,6 +8,10 @@
 //   · Kampa: logaritmisella taajuusakselilla liikkuva kampa (phaser-mainen pyyhkäisy spektrissä)
 //   · Kimallus: osasävelten satunnainen välkehdintä · Häivytys: ylemmät sammuvat nopeammin
 //   · Spektriverho: ääni tummuu verhon laskiessa
+//   · Seula: osasävelnumeroiden yli kulkeva ikkuna (harmoninen arpeggio), perusosasävel säilyy
+//   · Suodin: spektrinen alipäästö resonanssilla, oma hitaasti avautuva verho
+//   · Pomppu (bouncer): nuotin alussa kiihtyvä, hiipuva pomppusarja, joka nykäisee suodinta,
+//     kampaa, seulaa ja kirkkautta (kuin pomppiva pallo)
 // Taso normitetaan osasävelten energiasta, joten spektrin muokkaus ei muuta voimakkuutta rajusti.
 #include <algorithm>
 #include <array>
@@ -44,6 +48,17 @@ struct Params
     bool mono = false;
     float glide = 0.0f;
     float volumeDb = 0.0f;
+    // v0.2 (oletuksilla ääni täsmälleen sama kuin ennen)
+    float sieveDepth = 0.0f;  // Seula 0..1
+    float sieveStep = 4.0f;   // osasäveliä kierrosta kohti 2..12
+    float sieveRate = 1.0f;   // Hz (-8..8)
+    float cutoff = 20000.0f;  // Hz
+    float reso = 0.0f;        // 0..1
+    float filtEnv = 0.0f;     // verhon määrä oktaaveina / 8 (-1..1)
+    float filtAttack = 1.0f;  // suodinverhon avautumisaika (s)
+    float bounce = 0.0f;      // Pomppu 0..1
+    float bounceTime = 0.4f;  // ensimmäinen väli (s)
+    float bounceElastic = 0.7f; // kimmoisuus 0.3..0.95: seuraava väli ja korkeus kerrotaan tällä
 };
 
 struct Rng
@@ -81,7 +96,7 @@ public:
         for (auto& v : voices) v = Voice {};
         for (int i = 0; i < kVoices; ++i) voices[(size_t) i].rng.s = 0xABCDu + 7907u * (uint32_t) i;
         held.clear(); held.reserve (128);
-        combPhase = 0;
+        combPhase = 0; sievePhase = 0;
     }
     void setParams (const Params& np) { p = np; }
 
@@ -138,6 +153,8 @@ public:
                 ctl = kCtl;
                 combPhase += p.combRate * kCtl / fs;
                 combPhase -= std::floor (combPhase);
+                sievePhase += p.sieveRate * kCtl / fs;
+                sievePhase -= std::floor (sievePhase);
                 for (auto& v : voices) if (v.active) control (v);
             }
             double l = 0, r = 0;
@@ -155,12 +172,12 @@ public:
     int activeVoices() const { int c = 0; for (auto& v : voices) c += v.active; return c; }
 
     // käyttöliittymän spektrinäyttöä varten: osasävelten (suhde, voimakkuus) ilman verhoa
-    static int previewSpectrum (const Params& p, double* ratio, double* amp, double combPh)
+    static int previewSpectrum (const Params& p, double* ratio, double* amp, double combPh, double sievePh = 0)
     {
         Voice v;
         static thread_local Engine e; // vain käyttöliittymän säikeessä
-        e.p = p; e.fs = 48000; e.combPhase = combPh;
-        v.note = 48; v.pitch = 48; v.env = 1; v.active = true;
+        e.p = p; e.fs = 48000; e.combPhase = combPh; e.sievePhase = sievePh;
+        v.note = 48; v.pitch = 48; v.env = 1; v.fEnv = 1; v.active = true;
         return e.partialShape (v, ratio, amp, true);
     }
 
@@ -183,6 +200,8 @@ private:
         std::array<double, kPartials> shim {}, shimT {}; // kimallus (liukuva satunnainen)
         int nP = 0;
         Rng rng;
+        double fEnv = 0;                                 // suodinverho 0..1
+        double bVal = 0, bNext = 0, bInt = 0, bH = 0;    // pomppu: arvo, seuraava aika, väli, korkeus
     };
 
     Params p;
@@ -192,6 +211,7 @@ private:
     uint64_t age = 0;
     int ctl = 0;
     double combPhase = 0, kA = 0.01, kD = 0.001, kR = 0.001;
+    double sievePhase = 0;
     kfx::Spring spring;
 
     void start (Voice& v, int note, float vel, bool legato)
@@ -215,24 +235,37 @@ private:
             v.det[(size_t) k] = v.rng.bi();
             v.panR[(size_t) k] = v.rng.bi();
         }
-        if (! legato) { v.stage = 1; v.tNote = 0; }
+        if (! legato)
+        {
+            v.stage = 1; v.tNote = 0;
+            v.fEnv = 0;
+            v.bVal = 0; v.bNext = 0; v.bInt = p.bounceTime; v.bH = 1.0;   // ensimmäinen pomppu heti
+        }
         v.active = true;
     }
 
     // osasävelten suhteet ja muodot (ilman voimakkuusverhoa paitsi spektriverho/häivytys)
-    int partialShape (Voice& v, double* ratioOut, double* ampOut, bool preview)
+    int partialShape (Voice& v, double* ratioOut, double* ampOut, bool preview, double* filtOut = nullptr)
     {
         const double f0 = 440.0 * std::pow (2.0, (v.pitch + p.tune - 69.0) / 12.0);
         const int N = std::clamp (p.partials, 1, kPartials);
         const double expo = 1.0 + 0.5 * p.stretch;
-        const double tilt = -1.0 + p.bright - p.specEnv * 1.5 * (1.0 - v.env);
+        const double bz = p.bounce * v.bVal;                       // pomppu 0..1
+        const double tilt = -1.0 + p.bright - p.specEnv * 1.5 * (1.0 - v.env) + 0.8 * bz;
+        // suodin: ohitetaan kokonaan oletusasetuksilla
+        const bool filt = p.cutoff < 19999.0f || p.reso > 0.0f || p.filtEnv != 0.0f || bz > 0.0;
+        double fc = 0;
+        if (filt)
+            fc = std::clamp ((double) p.cutoff * std::pow (2.0, 8.0 * p.filtEnv * (v.fEnv - (p.filtEnv > 0 ? 1.0 : 0.0)) + 4.0 * bz),
+                             20.0, 40000.0);
+        const double sPh = sievePhase + 0.5 * bz;
         double vf[3], vg[3];
         vowelFormants (p.vowel, vf, vg);
         int n = 0;
         for (int k = 1; k <= N; ++k)
         {
             double f = f0 * std::pow ((double) k, expo) * (1.0 + 0.012 * p.spread * v.det[(size_t) k - 1] * (k > 1 ? 1.0 : 0.0)) + p.shift;
-            if (f <= 10.0 || f > 0.48 * fs) { if (! preview) { ratioOut[n] = 0; ampOut[n] = 0; ++n; } continue; }
+            if (f <= 10.0 || f > 0.48 * fs) { if (! preview) { ratioOut[n] = 0; ampOut[n] = 0; if (filtOut) filtOut[n] = 1.0; ++n; } continue; }
             double a = std::pow ((double) k, tilt);
             if (k > 1)
             {
@@ -251,9 +284,29 @@ private:
             }
             if (p.combDepth > 0)
             {
-                const double c = 0.5 + 0.5 * std::cos (2.0 * kPi * (std::log2 (f) * p.combDensity - combPhase * p.combDensity));
+                const double c = 0.5 + 0.5 * std::cos (2.0 * kPi * (std::log2 (f) * p.combDensity - (combPhase + 0.35 * bz) * p.combDensity));
                 a *= 1.0 - p.combDepth * c;
             }
+            if (p.sieveDepth > 0 && k > 1)
+            {
+                // ikkuna kulkee osasävelnumeroiden yli: korkea potenssi = kapea, arpeggiomainen
+                const double c = 0.5 + 0.5 * std::cos (2.0 * kPi * ((k - 1) / std::max (2.0, (double) p.sieveStep) - sPh));
+                const double w = c * c * c * c;
+                a *= 1.0 - p.sieveDepth * (1.0 - w);
+            }
+            if (filt)
+            {
+                const double x = f / fc;
+                double h = 1.0 / std::sqrt (1.0 + x * x * x * x * x * x * x * x);      // 24 dB/okt
+                if (p.reso > 0)
+                {
+                    const double d = std::log2 (x) / 0.22;
+                    h *= 1.0 + 7.0 * p.reso * p.reso * std::exp (-0.5 * d * d);       // resonanssipiikki
+                }
+                // suodin vaikuttaa vasta energian normituksen jälkeen (muuten normitus kumoaisi sen)
+                if (filtOut != nullptr) filtOut[n] = h; else a *= h;
+            }
+            else if (filtOut != nullptr) filtOut[n] = 1.0;
             if (p.fade > 0 && ! preview)
                 a *= std::exp (-v.tNote * p.fade * 6.0 * std::pow ((double) (k - 1), 0.7) / 8.0);
             if (f > 0.4 * fs) a *= (0.48 * fs - f) / (0.08 * fs);  // pehmeä katto Nyquistin alla
@@ -270,9 +323,27 @@ private:
         if (p.mono && p.glide > 0.0005f) v.pitch += (v.target - v.pitch) * (1.0 - std::exp (-kCtl / (p.glide * fs)));
         else v.pitch = v.target;
         v.tNote += kCtl / fs;
+        const double dt = kCtl / fs;
+        // suodinverho: avautuu filtAttack-ajassa (exp-käyrä) ja palaa vapautuksessa verhon mukana
+        if (v.gate) v.fEnv += (1.0 - v.fEnv) * (1.0 - std::exp (-dt * 3.0 / std::max (0.005, (double) p.filtAttack)));
+        else v.fEnv *= std::max (0.0, v.env > 1e-9 ? 1.0 - (1.0 - std::exp (-dt * 3.0 / std::max (0.005, (double) p.release))) : 0.0);
+        // pomppu: kiihtyvä sarja, jokainen pomppu hiipuu (aikavakio ~30 % välistä)
+        if (p.bounce > 0)
+        {
+            if (v.bH > 0.02 && v.tNote >= v.bNext)
+            {
+                v.bVal = std::max (v.bVal, v.bH);
+                v.bH *= p.bounceElastic;
+                v.bNext += v.bInt;
+                v.bInt *= p.bounceElastic;
+                if (v.bInt < 0.012) v.bH = 0;                     // pallo pysähtyy
+            }
+            v.bVal *= std::exp (-dt / std::max (0.004, 0.3 * v.bInt / std::max (0.3, (double) p.bounceElastic)));
+        }
+        else v.bVal = 0;
         const double f0 = 440.0 * std::pow (2.0, (v.pitch + p.tune - 69.0) / 12.0);
-        double ratio[kPartials], amp[kPartials];
-        const int n = partialShape (v, ratio, amp, false);
+        double ratio[kPartials], amp[kPartials], fg[kPartials];
+        const int n = partialShape (v, ratio, amp, false, fg);
         double norm = 0;
         for (int k = 0; k < n; ++k)
         {
@@ -292,7 +363,7 @@ private:
             double a = 0, w0 = 0;
             if (k < n && ratio[k] > 0)
             {
-                a = amp[k] * nrm * v.env * velG;
+                a = amp[k] * nrm * v.env * velG * fg[k];
                 w0 = 2.0 * kPi * ratio[k] * f0 / fs;
             }
             v.rc[(size_t) k] = std::cos (w0);

@@ -17,6 +17,9 @@ namespace id
     inline constexpr auto attack = "attack", decay = "decay", sustain = "sustain", release = "release", fade = "fade",
                           specEnv = "specEnv";
     inline constexpr auto tune = "tune", width = "width", spring = "spring", mono = "mono", glide = "glide", volume = "volume";
+    inline constexpr auto sieveDepth = "sieveDepth", sieveStep = "sieveStep", sieveRate = "sieveRate";
+    inline constexpr auto cutoff = "cutoff", reso = "reso", filtEnv = "filtEnv", filtAttack = "filtAttack";
+    inline constexpr auto bounce = "bounce", bounceTime = "bounceTime", bounceElastic = "bounceElastic";
 }
 
 inline juce::String vowelName (float v)
@@ -72,6 +75,17 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     v.push_back (std::make_unique<AudioParameterBool> (ParameterID { id::mono, 1 }, "Mono", false));
     fl (id::glide, "Liuku", skewed (0.0f, 1.0f, 0.15f), 0.0f, secs);
     fl (id::volume, "Voimakkuus", { -30.0f, 6.0f }, 0.0f, [] (float x, int) { return String (x, 1) + " dB"; });
+    // v0.2 (uudet aina loppuun)
+    fl (id::sieveDepth, "Seula", { 0.0f, 1.0f }, 0.0f, pct);
+    fl (id::sieveStep, "Seula-askel", { 2.0f, 12.0f }, 4.0f, [] (float x, int) { return String (x, 1); });
+    fl (id::sieveRate, "Seula-liike", { -8.0f, 8.0f }, 1.0f, [] (float x, int) { return String (x, 2) + " Hz"; });
+    fl (id::cutoff, "Cutoff", skewed (40.0f, 20000.0f, 1500.0f), 20000.0f, [] (float x, int) { return x >= 1000 ? String (x / 1000.0f, 1) + " kHz" : String (roundToInt (x)) + " Hz"; });
+    fl (id::reso, "Reso", { 0.0f, 1.0f }, 0.0f, pct);
+    fl (id::filtEnv, "Suodinverho", { -1.0f, 1.0f }, 0.0f, [] (float x, int) { return std::abs (x) < 0.01f ? String ("0") : (x > 0 ? "+" : "") + String (x * 8.0f, 1) + " okt"; });
+    fl (id::filtAttack, "Avautuminen", skewed (0.01f, 20.0f, 1.0f), 1.0f, secs);
+    fl (id::bounce, "Pomppu", { 0.0f, 1.0f }, 0.0f, pct);
+    fl (id::bounceTime, "Pomppuväli", skewed (0.05f, 1.5f, 0.35f), 0.4f, secs);
+    fl (id::bounceElastic, "Kimmoisuus", { 0.3f, 0.95f }, 0.7f, pct);
     return { v.begin(), v.end() };
 }
 
@@ -104,6 +118,21 @@ inline const std::vector<Preset>& factoryPresets()
                            { width, 1.0f }, { spring, 0.45f }, { tune, 12.0f } } },
         { "Kuorodrooni", { { formant, 1.0f }, { vowel, 1.5f }, { combDepth, 0.4f }, { combRate, -0.05f }, { shimmer, 0.4f }, { spread, 0.8f },
                            { attack, 2.0f }, { release, 3.0f }, { width, 1.0f }, { spring, 0.5f }, { tune, -12.0f } } },
+        // v0.2: suodin, seula, pomppu
+        { "Formanttipadi", { { formant, 0.8f }, { vowel, 1.0f }, { cutoff, 6000.0f }, { reso, 0.5f }, { filtEnv, 0.7f }, { filtAttack, 6.0f },
+                             { attack, 1.0f }, { release, 2.0f }, { spread, 0.5f }, { shimmer, 0.3f }, { width, 0.9f }, { spring, 0.35f },
+                             { bright, 0.3f }, { volume, 2.0f } } },
+        { "Seula-arpeggio", { { sieveDepth, 1.0f }, { sieveStep, 6.0f }, { sieveRate, 2.0f }, { bright, 0.6f }, { attack, 0.05f },
+                              { release, 1.0f }, { width, 0.8f }, { spring, 0.3f }, { volume, -3.0f } } },
+        { "Pomppiva pallo", { { bounce, 1.0f }, { bounceTime, 0.35f }, { bounceElastic, 0.72f }, { cutoff, 900.0f }, { reso, 0.6f },
+                              { combDepth, 0.6f }, { combDensity, 2.0f }, { combRate, 0.0f }, { attack, 0.002f }, { decay, 1.5f },
+                              { sustain, 0.5f }, { release, 0.8f }, { bright, 0.4f }, { spring, 0.3f } } },
+        { "Avautuva kampa", { { combDepth, 0.8f }, { combDensity, 2.5f }, { combRate, 0.12f }, { sieveDepth, 0.4f }, { sieveStep, 8.0f },
+                              { sieveRate, -0.3f }, { cutoff, 8000.0f }, { filtEnv, 0.8f }, { filtAttack, 10.0f }, { reso, 0.3f },
+                              { attack, 2.0f }, { release, 3.0f }, { spread, 0.6f }, { width, 1.0f }, { spring, 0.4f } } },
+        { "Goa-seula", { { mono, 1 }, { glide, 0.04f }, { sieveDepth, 0.9f }, { sieveStep, 4.0f }, { sieveRate, 4.0f }, { cutoff, 2500.0f },
+                         { reso, 0.6f }, { bright, 0.5f }, { attack, 0.003f }, { decay, 0.4f }, { sustain, 0.6f }, { release, 0.15f },
+                         { bounce, 0.5f }, { bounceTime, 0.2f } } },
     };
     return p;
 }

@@ -1,23 +1,30 @@
 # Spektri
 
-Additiivinen syntikka (VST3 + Standalone, Windows). Jokainen ääni koostuu enintään 64 siniosasävelestä, joita muotoillaan suoraan spektrin tasolla. Ääneen saa vokaalit, phaserin tapaan liikkuvan kamman, välkehtivän kimalluksen ja epäharmoniset venytykset ja siirrot. Kaikki muotoilu kohdistuu suoraan osasäveliin, joten suodinta ei tarvita.
+Additiivinen syntikka (VST3 + Standalone, Windows). Jokainen ääni koostuu enintään 64 siniosasävelestä, joita muotoillaan suoraan spektrin tasolla. Ääneen saa vokaalit, phaserin tapaan liikkuvan kamman, osasävelten yli kulkevan seulan, välkehtivän kimalluksen, hitaasti avautuvan spektrisen suotimen, pomppivan pallon tapaan kiihtyvän liikkeen (bouncer) ja epäharmoniset venytykset ja siirrot. Kaikki muotoilu kohdistuu suoraan osasäveliin.
+
+Ulkoasu on 90-luvun lopun additiivisten syntikoiden (Kawai K5000 -henkinen) hengessä: grafiittipaneeli, valkoiset painatukset ja sininen taustavalaistu LCD, jossa osasävelet 1–64 näkyvät pylväinä reaaliajassa.
+
+![Käyttöliittymä](samples/kayttoliittyma.png)
 
 Ääniketju (8-äänisesti polyfonisesti):
 
-osasävelet (taajuus = perus × k^venytys + siirto) → voimakkuudet (kirkkaus, parilliset, vokaali, kampa, kimallus, häivytys, spektriverho) → ADSR → jousikaiku → turvaketju
+osasävelet (taajuus = perus × k^venytys + siirto) → voimakkuudet (kirkkaus, parilliset, vokaali, kampa, seula, kimallus, häivytys, spektriverho, pomppu) → normitus → spektrinen suodin → ADSR → jousikaiku → turvaketju
 
-Taso normitetaan osasävelten energiasta, joten spektrin muokkaus ei hypäytä voimakkuutta.
+Taso normitetaan osasävelten energiasta, joten spektrin muokkaus ei hypäytä voimakkuutta. Suodin tulee normituksen jälkeen, joten se vaimentaa kuten oikea alipäästö.
 
 ## Säätimet
 
 | Osio | Säätimet | Selitys |
 |---|---|---|
 | Osasävelet | Osasäveliä, Venytys, Siirto, Kirkkaus, Parilliset, Hajonta | **Venytys** venyttää tai puristaa osasävelten välejä, jolloin ääni muuttuu kellomaiseksi tai metalliseksi. **Siirto** siirtää kaikkia osasäveliä yhtä monta hertsiä, kuten taajuussiirrin: harmoninen ääni muuttuu epäharmoniseksi. **Kirkkaus**: − = sini, 0 = saha, + = kirkas. **Parilliset**: − = vain parittomat (kantti, urut), + = vain parilliset (ontto ääni). **Hajonta** = osasävelten pieni keskinäinen epävire, joka kuulostaa kuorolta |
-| Muoto | Vokaali, Formantti, Kampa, Tiheys, Liike, Kimallus | **Vokaali** liukuu A → E → I → O → U, ja **Formantti** säätää, kuinka paljon se muotoilee ääntä. **Kampa** kuoppaa spektriä logaritmisella taajuusakselilla. **Liike** liikuttaa kampaa ylös tai alas, jolloin syntyy phaser-mainen pyyhkäisy osasävel kerrallaan. **Kimallus** = jokainen osasävel välkehtii omaan tahtiinsa |
+| Sävy, Kampa, Kimallus | Kirkkaus, Parilliset, Vokaali, Formantti, Kampa, Tiheys, Liike, Kimallus | **Vokaali** liukuu A → E → I → O → U, ja **Formantti** säätää, kuinka paljon se muotoilee ääntä. **Kampa** kuoppaa spektriä logaritmisella taajuusakselilla. **Liike** liikuttaa kampaa ylös tai alas, jolloin syntyy phaser-mainen pyyhkäisy osasävel kerrallaan. **Kimallus** = jokainen osasävel välkehtii omaan tahtiinsa |
+| Seula | Seula, Askel, Liike | Kamman sukulainen, mutta ikkuna kulkee **osasävelnumeroiden** yli: osasävelet soivat vuorotellen kuin harmoninen arpeggio. **Askel** = kuinka monen osasävelen välein seula toistuu, **Liike** = suunta ja nopeus. Perusosasävel säilyy aina |
+| Suodin | Cutoff, Reso, Verho, Avautuminen | Spektrinen alipäästö (24 dB/okt) ja resonanssipiikki. **Verho +** = suodin alkaa kiinni ja avautuu **Avautuminen**-ajassa cutoffiin asti (hitaasti aukeava formanttipadi), **Verho −** = sulkeutuu cutoffista alas |
+| Pomppu | Pomppu, Väli, Kimmoisuus | Bouncer: nuotin alussa kiihtyvä ja hiipuva pomppusarja kuin pomppiva pallo. Jokainen pomppu nykäisee suodinta, kampaa, seulaa ja kirkkautta. **Väli** = ensimmäisen pompun kesto, **Kimmoisuus** = kuinka paljon jokainen seuraava lyhenee ja madaltuu |
 | Aika | Attack, Decay, Sustain, Release, Häivytys, Spektriverho | **Häivytys** sammuttaa ylemmät osasävelet nopeammin, kuten kielessä tai kellossa. **Spektriverho** tummentaa ääntä verhon laskiessa: kirkas isku ja pehmeä häntä |
 | Ulos | Viritys, Leveys, Jousi, Mono, Liuku, Voimakkuus | Leveys levittää parittomat ja parilliset osasävelet stereokuvan eri puolille. Jousikaiku tulee kirjastosta (`kfx::Spring`) |
 
-Spektrinäyttö näyttää osasävelet C3-nuotilla, ja kampa liikkuu siinä reaaliajassa.
+LCD näyttää osasävelet 1–64 C3-nuotilla, ja kampa, seula ja suodin näkyvät siinä reaaliajassa.
 
 ## Tehdaspresetit
 
@@ -34,6 +41,11 @@ Spektrinäyttö näyttää osasävelet C3-nuotilla, ja kampa liikkuu siinä reaa
 | 8 | Goa-kampa | `samples/08_goa_kampa.mp3` |
 | 9 | Lasiharmoni | `samples/09_lasiharmoni.mp3` |
 | 10 | Kuorodrooni | `samples/10_kuorodrooni.mp3` |
+| 11 | Formanttipadi | `samples/11_formanttipadi.mp3` (suodin avautuu 6 sekunnissa) |
+| 12 | Seula-arpeggio | `samples/12_seula_arpeggio.mp3` |
+| 13 | Pomppiva pallo | `samples/13_pomppiva_pallo.mp3` |
+| 14 | Avautuva kampa | `samples/14_avautuva_kampa.mp3` |
+| 15 | Goa-seula | `samples/15_goa_seula.mp3` |
 
 ## Rakentaminen
 

@@ -48,6 +48,16 @@ sp::Params SpektriProcessor::readParams() const
     e.mono = p (id::mono) > 0.5f;
     e.glide = p (id::glide);
     e.volumeDb = p (id::volume);
+    e.sieveDepth = p (id::sieveDepth);
+    e.sieveStep = p (id::sieveStep);
+    e.sieveRate = p (id::sieveRate);
+    e.cutoff = p (id::cutoff);
+    e.reso = p (id::reso);
+    e.filtEnv = p (id::filtEnv);
+    e.filtAttack = p (id::filtAttack);
+    e.bounce = p (id::bounce);
+    e.bounceTime = p (id::bounceTime);
+    e.bounceElastic = p (id::bounceElastic);
     return e;
 }
 

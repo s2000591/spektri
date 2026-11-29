@@ -93,6 +93,38 @@ int main (int argc, char** argv)
         Params p; p.mono = true; p.shift = 37.0f; p.bright = 0.4f; p.attack = 0.003f; p.decay = 0.25f; p.sustain = 0.4f; p.release = 0.1f; p.specEnv = 0.8f; p.spring = 0;
         scene (dir, "07_siirtobasso", p, seq ({ 33, 33, 45, 33, 36, 33, 43, 33 }, 60.0 / 140 / 4, 0.6, 4), 4.0);
     }
+    // --- v0.2: suodin, seula, pomppu
+    { // suodin: tarkistus, että alipäästö oikeasti leikkaa (kirkkaus suljettuna vs auki)
+        auto hiEnergy = [&] (float cutoff) {
+            Params p; p.bright = 0.5f; p.cutoff = cutoff; p.attack = 0.001f; p.sustain = 1.0f; p.specEnv = 0;
+            Engine e; e.setParams (p); e.prepare (48000); e.noteOn (48, 1.0f);
+            std::vector<float> L (24000), R (24000);
+            for (int i = 0; i < 24000; i += 64) e.render (&L[(size_t) i], &R[(size_t) i], 64);
+            // 20. osasävelen (2,6 kHz) voimakkuus DFT:llä
+            const double f20 = 20.0 * 440.0 * std::pow (2.0, (48 - 69) / 12.0);
+            double re = 0, im = 0;
+            for (int i = 6000; i < 24000; ++i) { re += L[(size_t) i] * std::cos (2 * kPi * f20 * i / 48000.0); im += L[(size_t) i] * std::sin (2 * kPi * f20 * i / 48000.0); }
+            return 20 * std::log10 (std::sqrt (re * re + im * im) / 9000.0 + 1e-12); };
+        const double open = hiEnergy (20000), closed = hiEnergy (500);
+        const bool ok = closed < open - 20; if (! ok) ++fails;
+        std::printf ("%s suodin 500 Hz leikkaa 2,6 kHz:n osasäveltä (%.1f -> %.1f dB)\n", ok ? "  ok  " : "  FAIL", open, closed);
+    }
+    { // formanttipadi: suodin avautuu hitaasti 6 sekunnissa
+        Params p; p.formant = 0.8f; p.vowel = 1.0f; p.cutoff = 6000; p.reso = 0.5f; p.filtEnv = 0.7f; p.filtAttack = 6.0f;
+        p.attack = 1.0f; p.release = 2.0f; p.spread = 0.5f; p.shimmer = 0.3f; p.width = 0.9f; p.spring = 0.35f; p.bright = 0.3f;
+        scene (dir, "08_formanttipadi", p, chord ({ 45, 52, 57, 60 }, 0.05, 8.0), 10.0);
+    }
+    { // seula: harmoninen arpeggio
+        Params p; p.sieveDepth = 1.0f; p.sieveStep = 6.0f; p.sieveRate = 2.0f; p.bright = 0.6f; p.attack = 0.05f; p.release = 1.0f;
+        p.width = 0.8f; p.spring = 0.3f;
+        scene (dir, "09_seula", p, cat (chord ({ 45, 57 }, 0.05, 3.0), chord ({ 43, 55 }, 3.0, 6.0)), 7.0);
+    }
+    { // pomppu: pomppiva pallo nykäisee kampaa ja suodinta
+        Params p; p.bounce = 1.0f; p.bounceTime = 0.35f; p.bounceElastic = 0.72f; p.cutoff = 900; p.reso = 0.6f; p.combDepth = 0.6f;
+        p.combDensity = 2.0f; p.combRate = 0; p.attack = 0.002f; p.decay = 1.5f; p.sustain = 0.5f; p.release = 0.8f; p.bright = 0.4f;
+        p.spring = 0.3f;
+        scene (dir, "10_pomppu", p, seq ({ 48, -1, -1, -1, 55, -1, -1, -1, 51, -1, -1, -1, 46, -1, -1, -1 }, 0.25, 0.9), 4.5);
+    }
     { // stressi: 8 ääntä, kaikki täysillä
         Params p; p.partials = 64; p.shimmer = 1; p.combDepth = 1; p.formant = 1; p.spread = 1; p.bright = 1; p.shift = 400; p.stretch = 1; p.spring = 1;
         std::vector<Ev> ev; for (int i = 0; i < 10; ++i) ev.push_back ({ 0.05 + i * 0.05, 24 + i * 9, 1.0f, true });
