@@ -180,9 +180,14 @@ SpektriEditor::SpektriEditor (SpektriProcessor& p) : AudioProcessorEditor (p), p
     knob (id::reso, "Reso", u8 ("Resonanssipiikki cutoffin kohdalla."));
     knob (id::filtEnv, "Verho", u8 ("Suodinverhon määrä oktaaveina. + = suodin alkaa kiinni ja avautuu Avautuminen-ajassa cutoffiin asti."));
     knob (id::filtAttack, "Avautuminen", u8 ("Kuinka kauan suotimen avautuminen kestää: pitkä = hitaasti aukeava formanttipadi."));
-    knob (id::bounce, "Pomppu", u8 ("Bouncer: nuotin alussa kiihtyvä ja hiipuva pomppusarja (kuin pallo), joka nykäisee suodinta, kampaa, seulaa ja kirkkautta."));
-    knob (id::bounceTime, u8 ("Väli"), u8 ("Ensimmäisen pompun kesto."));
-    knob (id::bounceElastic, "Kimmoisuus", u8 ("Kuinka paljon jokainen pomppu lyhenee ja madaltuu: iso = pitkä sarja."));
+    knob (id::bounce, "Pomppu", u8 ("Nuotin alussa ping ja sen kaiut (Mehr Music Machines Oneshot -henkinen), jotka nykäisevät suodinta, kampaa, seulaa ja kirkkautta. Oletuksilla kiihtyvä ja hiipuva pomppusarja kuin pallo."));
+    knob (id::bounceTime, u8 ("Väli"), u8 ("Ensimmäinen kaikuväli."));
+    knob (id::bounceElastic, "Kimmoisuus", u8 ("Kaiun korkeus edelliseen nähden, ja (Kiihdytys 0:lla) kuinka paljon väli lyhenee: iso = pitkä sarja."));
+    knob (id::bounceRepeats, "Kaiut", u8 ("Kaikujen enimmäismäärä (1–36). Pallo pysähtyy myös itsestään, kun välit lyhenevät tarpeeksi."));
+    knob (id::bounceAccel, "Kiihdytys", u8 ("Lisää tai vähentää välien lyhenemistä. 0 = pomppiva pallo kimmoisuuden mukaan; negatiivinen = tasaiset tai hidastuvat kaiut (kaikuvat iskut)."));
+    knob (id::bouncePing, "Ping", u8 ("Yhden pingin pituus suhteessa väliin. Lyhyt = erilliset nykäisyt, pitkä = kaiut sulautuvat."));
+    knob (id::bounceShape, "Muoto", u8 ("Pingin muoto: Sini, Kolmio, Isku, Nousu, Kantti, Laskeva, Aalto (kaksinapainen) tai Porras (satunnaiset askeleet)."));
+    knob (id::bounceJitter, "Hajonta", u8 ("Kaikujen ajoituksen satunnainen hajonta."));
     knob (id::attack, "Attack", "");
     knob (id::decay, "Decay", "");
     knob (id::sustain, "Sustain", "");
@@ -308,20 +313,18 @@ void SpektriEditor::resized()
     const int gap = 10, rowH = 128;
     auto row = b.removeFromTop (rowH);
     {
-        auto r = section (row.removeFromLeft (300), u8 ("SÄVY").toRawUTF8());
-        placeRow (r.withHeight (kh), { K (id::bright), K (id::evenOdd), K (id::vowel), K (id::formant) });
+        auto r = section (row.removeFromLeft (330), u8 ("SÄVY").toRawUTF8());
+        placeRow (r.withHeight (kh), { K (id::bright), K (id::evenOdd), K (id::vowel), K (id::formant), K (id::shimmer) });
         row.removeFromLeft (gap);
-        r = section (row.removeFromLeft (230), "KAMPA");
+        r = section (row.removeFromLeft (195), "KAMPA");
         placeRow (r.withHeight (kh), { K (id::combDepth), K (id::combDensity), K (id::combRate) });
         row.removeFromLeft (gap);
-        r = section (row.removeFromLeft (230), "SEULA");
+        r = section (row.removeFromLeft (195), "SEULA");
         placeRow (r.withHeight (kh), { K (id::sieveDepth), K (id::sieveStep), K (id::sieveRate) });
         row.removeFromLeft (gap);
-        r = section (row.removeFromLeft (230), "POMPPU");
-        placeRow (r.withHeight (kh), { K (id::bounce), K (id::bounceTime), K (id::bounceElastic) });
-        row.removeFromLeft (gap);
-        r = section (row, "KIMALLUS");
-        placeRow (r.withHeight (kh), { K (id::shimmer) });
+        r = section (row, "POMPPU");
+        placeRow (r.withHeight (kh), { K (id::bounce), K (id::bounceTime), K (id::bounceElastic), K (id::bounceRepeats),
+                                       K (id::bounceAccel), K (id::bouncePing), K (id::bounceShape), K (id::bounceJitter) });
     }
     b.removeFromTop (gap);
     row = b.removeFromTop (rowH);

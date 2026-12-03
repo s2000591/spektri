@@ -24,6 +24,7 @@
 #include <vector>
 #include "Fx.h"
 #include "Classics.h"    // jälkisuodin: kirjaston klassikot ja Z-plane
+#include "Modulators.h"  // pomppu: kfx::Kaikuverho (Oneshot-henkinen ping + kaiut)
 
 
 namespace sp
@@ -65,6 +66,12 @@ struct Params
     float bounce = 0.0f;      // Pomppu 0..1
     float bounceTime = 0.4f;  // ensimmäinen väli (s)
     float bounceElastic = 0.7f; // kimmoisuus 0.3..0.95: seuraava väli ja korkeus kerrotaan tällä
+    // v0.4: pomppu kfx::Kaikuverholla (oletuksilla sama pomppiva pallo kuin ennen)
+    int bounceShape = 2;        // kfx::Kaikuverho::Shape (2 = isku)
+    float bounceRepeats = 36;   // kaikujen enimmäismäärä 1..36
+    float bounceAccel = 0.0f;   // -1..1: lisää kimmoisuuden kiihdytykseen (− = tasaiset tai hidastuvat kaiut)
+    float bouncePing = 1.8f;    // pingin pituus väleinä 0.1..3
+    float bounceJitter = 0.0f;  // ajoituksen hajonta 0..1
     // jälkisuodin (v0.3, oletus pois = ääni ennallaan)
     int postType = 0;         // 0 pois, 1..9 klassikot, 10.. Z-plane-kuutiot
     float postCutoff = 2000.0f, postReso = 0.3f, postDrive = 0.0f, postMorph = 0.0f;
@@ -118,6 +125,7 @@ public:
         spring.prepare (fs);
         for (auto& v : voices) v = Voice {};
         for (int i = 0; i < kVoices; ++i) voices[(size_t) i].rng.s = 0xABCDu + 7907u * (uint32_t) i;
+        for (auto& v : voices) v.bouncer.prepare (fs / kCtl);
         held.clear(); held.reserve (128);
         combPhase = 0; sievePhase = 0;
         postL.prepare (fs, 1); postR.prepare (fs, 2); zL.prepare (fs); zR.prepare (fs);
@@ -228,7 +236,8 @@ private:
         int nP = 0;
         Rng rng;
         double fEnv = 0;                                 // suodinverho 0..1
-        double bVal = 0, bNext = 0, bInt = 0, bH = 0;    // pomppu: arvo, seuraava aika, väli, korkeus
+        double bVal = 0;                                 // pomppu -1..1
+        kfx::Kaikuverho bouncer;
     };
 
     Params p;
@@ -317,7 +326,7 @@ private:
         {
             v.stage = 1; v.tNote = 0;
             v.fEnv = 0;
-            v.bVal = 0; v.bNext = 0; v.bInt = p.bounceTime; v.bH = 1.0;   // ensimmäinen pomppu heti
+            v.bVal = 0; setBouncer (v); v.bouncer.trigger (1.0);          // ensimmäinen pomppu heti
         }
         v.active = true;
     }
@@ -395,6 +404,14 @@ private:
         return n;
     }
 
+    void setBouncer (Voice& v)
+    {
+        const double e = std::clamp ((double) p.bounceElastic, 0.3, 0.95);
+        const double acc = std::clamp (-std::log2 (e) + p.bounceAccel, -1.0, 1.0);
+        v.bouncer.set (std::clamp (p.bouncePing * p.bounceTime, 0.01f, 2.6f), p.bounceShape, p.bounceTime,
+                       (int) std::lround (p.bounceRepeats), e, acc, 0.0, p.bounceJitter, 0.5, 1.0);
+    }
+
     void control (Voice& v)
     {
         // liuku
@@ -405,19 +422,9 @@ private:
         // suodinverho: avautuu filtAttack-ajassa (exp-käyrä) ja palaa vapautuksessa verhon mukana
         if (v.gate) v.fEnv += (1.0 - v.fEnv) * (1.0 - std::exp (-dt * 3.0 / std::max (0.005, (double) p.filtAttack)));
         else v.fEnv *= std::max (0.0, v.env > 1e-9 ? 1.0 - (1.0 - std::exp (-dt * 3.0 / std::max (0.005, (double) p.release))) : 0.0);
-        // pomppu: kiihtyvä sarja, jokainen pomppu hiipuu (aikavakio ~30 % välistä)
-        if (p.bounce > 0)
-        {
-            if (v.bH > 0.02 && v.tNote >= v.bNext)
-            {
-                v.bVal = std::max (v.bVal, v.bH);
-                v.bH *= p.bounceElastic;
-                v.bNext += v.bInt;
-                v.bInt *= p.bounceElastic;
-                if (v.bInt < 0.012) v.bH = 0;                     // pallo pysähtyy
-            }
-            v.bVal *= std::exp (-dt / std::max (0.004, 0.3 * v.bInt / std::max (0.3, (double) p.bounceElastic)));
-        }
+        // pomppu: Kaikuverho (ping + kaiut). Kimmoisuus = kaiun korkeus ja välin lyhenemä kuten ennen,
+        // Kiihdytys lisää tai vähentää välien muutosta, ping lyhenee välien mukana
+        if (p.bounce > 0) { setBouncer (v); v.bVal = v.bouncer.tick().main; }
         else v.bVal = 0;
         const double f0 = 440.0 * std::pow (2.0, (v.pitch + p.tune - 69.0) / 12.0);
         double ratio[kPartials], amp[kPartials], fg[kPartials];

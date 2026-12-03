@@ -125,6 +125,19 @@ int main (int argc, char** argv)
         p.spring = 0.3f;
         scene (dir, "10_pomppu", p, seq ({ 48, -1, -1, -1, 55, -1, -1, -1, 51, -1, -1, -1, 46, -1, -1, -1 }, 0.25, 0.9), 4.5);
     }
+    { // kaikuvat iskut: tasaiset kahdeksasosakaiut (Kiihdytys kumoaa kimmoisuuden kiihdytyksen)
+        Params p; p.bounce = 1.0f; p.bounceTime = 0.217f; p.bounceElastic = 0.75f; p.bounceAccel = -0.415f; p.bounceRepeats = 7;
+        p.bouncePing = 0.6f; p.cutoff = 700; p.reso = 0.65f; p.combDepth = 0.4f; p.combDensity = 2.0f; p.combRate = 0;
+        p.attack = 0.003f; p.decay = 0.8f; p.sustain = 0.4f; p.release = 0.5f; p.bright = 0.5f; p.spring = 0.25f;
+        scene (dir, "11_kaiut", p, seq ({ 45, -1, -1, -1, -1, -1, -1, -1, 48, -1, -1, -1, -1, -1, -1, -1 }, 0.217, 1.6), 4.5);
+        p.bounceShape = kfx::Kaikuverho::porras; p.bounceJitter = 0.4f; p.bouncePing = 1.0f; p.bounceRepeats = 16;
+        scene (dir, "12_porras", p, seq ({ 45, -1, -1, -1, -1, -1, -1, -1, 48, -1, -1, -1, -1, -1, -1, -1 }, 0.217, 1.6), 4.5);
+        for (int sh = 0; sh < kfx::Kaikuverho::kShapes; ++sh)
+        {
+            p.bounceShape = sh; p.bounceJitter = 1; p.bounceRepeats = 36; p.bounceAccel = -1; p.bouncePing = 3;
+            scene (dir, ("13_muoto" + std::to_string (sh)).c_str(), p, seq ({ 45, 52, 57, 60 }, 0.3, 0.3), 3.0);
+        }
+    }
     { // stressi: 8 ääntä, kaikki täysillä
         Params p; p.partials = 64; p.shimmer = 1; p.combDepth = 1; p.formant = 1; p.spread = 1; p.bright = 1; p.shift = 400; p.stretch = 1; p.spring = 1;
         std::vector<Ev> ev; for (int i = 0; i < 10; ++i) ev.push_back ({ 0.05 + i * 0.05, 24 + i * 9, 1.0f, true });

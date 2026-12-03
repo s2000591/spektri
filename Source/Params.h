@@ -20,6 +20,8 @@ namespace id
     inline constexpr auto sieveDepth = "sieveDepth", sieveStep = "sieveStep", sieveRate = "sieveRate";
     inline constexpr auto cutoff = "cutoff", reso = "reso", filtEnv = "filtEnv", filtAttack = "filtAttack";
     inline constexpr auto bounce = "bounce", bounceTime = "bounceTime", bounceElastic = "bounceElastic";
+    inline constexpr auto bounceShape = "bounceShape", bounceRepeats = "bounceRepeats", bounceAccel = "bounceAccel",
+                          bouncePing = "bouncePing", bounceJitter = "bounceJitter";
     inline constexpr auto postType = "postType", postCutoff = "postCutoff", postReso = "postReso", postDrive = "postDrive",
                           postMorph = "postMorph", postLfoRate = "postLfoRate", postLfoDepth = "postLfoDepth", postEnv = "postEnv",
                           postEnvTime = "postEnvTime", postKey = "postKey";
@@ -112,6 +114,12 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     fl (id::postEnv, "J-verho", { -1.0f, 1.0f }, 0.0f, bip);
     fl (id::postEnvTime, "J-verhoaika", skewed (0.02f, 10.0f, 0.8f), 0.8f, secs);
     fl (id::postKey, "J-seuranta", { 0.0f, 1.0f }, 0.0f, pct);
+    // v0.4: pomppu Kaikuverholla (uudet aina loppuun)
+    fl (id::bounceShape, "Pomppumuoto", { 0.0f, 7.0f, 1.0f }, 2.0f, [] (float x, int) { return u8 (kfx::Kaikuverho::shapeName ((int) std::lround (x))); });
+    fl (id::bounceRepeats, "Pomppuja", { 1.0f, 36.0f, 1.0f }, 36.0f, [] (float x, int) { return String (roundToInt (x)); });
+    fl (id::bounceAccel, "Kiihdytys", { -1.0f, 1.0f }, 0.0f, bip);
+    fl (id::bouncePing, "Ping", { 0.1f, 3.0f }, 1.8f, [] (float x, int) { return String (x, 1) + u8 (" × väli"); });
+    fl (id::bounceJitter, "Pomppuhajonta", { 0.0f, 1.0f }, 0.0f, pct);
     return { v.begin(), v.end() };
 }
 
@@ -172,6 +180,14 @@ inline const std::vector<Preset>& factoryPresets()
                           { postLfoDepth, 1.0f }, { postMorph, 0.5f }, { formant, 0.6f }, { vowel, 2.0f }, { attack, 0.8f }, { release, 2.0f }, { spring, 0.3f } } },
         { "Polivoks-drooni", { { postType, 5.0f }, { postCutoff, 300.0f }, { postReso, 0.9f }, { postDrive, 0.5f }, { postLfoRate, 0.08f },
                                { postLfoDepth, 0.6f }, { attack, 2.0f }, { release, 3.0f }, { tune, -12.0f }, { spread, 0.4f }, { volume, -4.0f } } },
+        // v0.4: pomppu Kaikuverholla
+        { "Kaikuvat iskut", { { bounce, 1.0f }, { bounceTime, 0.217f }, { bounceElastic, 0.75f }, { bounceAccel, -0.415f }, { bounceRepeats, 7.0f },
+                              { bouncePing, 0.6f }, { cutoff, 700.0f }, { reso, 0.65f }, { combDepth, 0.4f }, { combDensity, 2.0f }, { combRate, 0.0f },
+                              { attack, 0.003f }, { decay, 0.8f }, { sustain, 0.4f }, { release, 0.5f }, { bright, 0.5f }, { spring, 0.25f } } },
+        { "Porraskello", { { bounce, 0.8f }, { bounceTime, 0.15f }, { bounceElastic, 0.9f }, { bounceAccel, -0.15f }, { bounceRepeats, 16.0f },
+                           { bouncePing, 1.0f }, { bounceShape, 7.0f }, { bounceJitter, 0.3f }, { stretch, 0.25f }, { cutoff, 2500.0f },
+                           { reso, 0.4f }, { sieveDepth, 0.5f }, { sieveStep, 5.0f }, { sieveRate, 0.0f }, { attack, 0.005f }, { decay, 2.5f },
+                           { sustain, 0.2f }, { release, 1.5f }, { spring, 0.35f }, { width, 0.8f } } },
     };
     return p;
 }
