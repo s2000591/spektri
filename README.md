@@ -12,6 +12,15 @@ osasävelet (taajuus = perus × k^venytys + siirto) → voimakkuudet (kirkkaus, 
 
 Taso normitetaan osasävelten energiasta, joten spektrin muokkaus ei hypäytä voimakkuutta. Suodin tulee normituksen jälkeen, joten se vaimentaa kuten oikea alipäästö.
 
+## Uutta 0.5.0
+
+Jälkisuotimet tulevat uudemmasta kirjastosta. VCS3 keveni noin 18 → 8 % ja Steiner-Parker 9 → 6 % yhdestä ytimestä (pilvikone), muut vähemmän.
+
+- **19 uutta Z-plane-suodinta** Jälkisuodin-listan lopussa, esimerkiksi Kissan suu, Ontto puu ja Haamukuoro. Vanhat projektit toimivat. Jos olet piirtänyt DAWiin automaatiota suotimen **valinnalle**, tarkista se, koska lista piteni.
+- **MS-20 kuulostaa erilaiselta:** uusi malli on mitattu oikeasta laitteesta ja on kirkkaampi (1–4 kHz noin +3 dB). **VCS3:n** ylin diskantti on hieman pehmeämpi (4–16 kHz noin −2,6 dB).
+- Tehdaspreseteissä taajuuskaistat pysyivät 0,1 dB:n sisällä. Suotimen läpi kulkeva ääni tulee 16–31 näytettä (enintään 0,65 ms) myöhemmin.
+- Ei kokeiltu DAWissa eikä kuunneltu.
+
 ## Säätimet
 
 | Osio | Säätimet | Selitys |

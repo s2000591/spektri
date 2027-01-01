@@ -9,7 +9,25 @@ permissions:
   contents: write
 
 jobs:
+  # Testit ensin: jos jokin epäonnistuu, Windows-käännös ja julkaisu jäävät tekemättä.
+  testit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Riippuvuudet
+        run: sudo apt-get update -q && sudo apt-get install -y -q libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev xvfb
+      - name: Testit
+        run: |
+          cmake -B build -DSP_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target RenderTest --parallel 4
+          mkdir -p ulos
+          xvfb-run -a build/RenderTest_artefacts/Release/RenderTest ulos
+
   windows:
+    needs: testit
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

@@ -129,7 +129,7 @@ public:
         held.clear(); held.reserve (128);
         combPhase = 0; sievePhase = 0;
         postL.prepare (fs, 1); postR.prepare (fs, 2); zL.prepare (fs); zR.prepare (fs);
-        postEnvV = 0; postEnvUp = false; postLfoPh = 0; postCtl = 0; lastPostType = -1;
+        postEnvV = 0; postEnvUp = false; postLfoPh = 0; postCtl = 0; lastPostType = -1; postAika = -1;
     }
     void setParams (const Params& np) { p = np; }
 
@@ -253,6 +253,8 @@ private:
     kh::ClassicFilter postL, postR;
     kh::ZPlane zL, zR;
     double postEnvV = 0, postLfoPh = 0;
+    double postNousu = 0, postLasku = 0;
+    float postAika = -1;
     bool postEnvUp = false;
     int postCtl = 0, lastPostType = -1, lastNote = 60;
 
@@ -267,9 +269,10 @@ private:
             else { postL.setType (postClassicType (t)); postR.setType (postClassicType (t)); postL.reset(); postR.reset(); }
             postCtl = 0;
         }
-        // verho (nousu ~5 ms, lasku postEnvTime) ja LFO
-        if (postEnvUp) { postEnvV += (1.0 - postEnvV) * (1.0 - std::exp (-1.0 / (0.005 * fs))); if (postEnvV > 0.99) postEnvUp = false; }
-        else postEnvV *= std::exp (-6.9 / (std::max (0.01, (double) p.postEnvTime) * fs));
+        // verho (nousu ~5 ms, lasku postEnvTime) ja LFO. Kertoimet lasketaan vain, kun säätö muuttuu.
+        if (p.postEnvTime != postAika) { postAika = p.postEnvTime; postNousu = 1.0 - std::exp (-1.0 / (0.005 * fs)); postLasku = std::exp (-6.9 / (std::max (0.01, (double) postAika) * fs)); }
+        if (postEnvUp) { postEnvV += (1.0 - postEnvV) * postNousu; if (postEnvV > 0.99) postEnvUp = false; }
+        else postEnvV *= postLasku;
         postLfoPh += p.postLfoRate / fs; postLfoPh -= std::floor (postLfoPh);
         if (--postCtl <= 0)
         {
@@ -292,7 +295,7 @@ private:
         }
         const double mk = postMakeup (t);
         if (z) { l = (float) (zL.process (l) * mk); r = (float) (zR.process (r) * mk); }
-        else { l = (float) (postL.process (l) * mk); r = (float) (postR.process (r) * mk); }
+        else { kh::ClassicFilter::processPair (postL, postR, l, r, l, r); l = (float) (l * mk); r = (float) (r * mk); }
     }
     // tasojen sovitus (mitattu padilla, cutoff 1 kHz, reso 0.5)
     static double postMakeup (int t)

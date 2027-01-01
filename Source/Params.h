@@ -33,7 +33,7 @@ inline const juce::StringArray& postTypeNames()
     {
         juce::StringArray a { "Pois", "Moog", "SEM", "MS-20", "IR3109", "Polivoks", "Wasp", "Steiner-Parker", "VCS3", "Serge VCFQ" };
         for (int i = 0; i < kh::ZPlane::numCubes(); ++i)
-            a.add ("Z: " + juce::String (kh::ZPlane::cube (i).name).replace ("Partatera", u8 ("Partaterä")));
+            a.add ("Z: " + juce::String::fromUTF8 (kh::ZPlane::cube (i).name).replace ("Partatera", u8 ("Partaterä")));
         return a;
     }();
     return n;
